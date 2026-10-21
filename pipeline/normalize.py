@@ -81,3 +81,39 @@ def _find_column(cols: dict, names: set):
             return cols[name]
     raise ValueError(f"None of these columns found: {sorted(names)}")
 
+
+def normalize_table(df: pd.DataFrame, alias_map: dict):
+    """Turn a raw report into long format.
+    Returns (long_df, issues). Rows we cannot understand go to issues, not silently lost.
+    """
+    cols = {clean_text(c): c for c in df.columns}
+    branch_col = _find_column(cols, BRANCH_COLS)
+    year_col = _find_column(cols, YEAR_COLS)
+
+    records, issues = [], []
+    for idx, row in df.iterrows():
+        line = idx + 2   # CSV line number: +1 for the header, +1 because idx starts at 0
+
+        try:
+            year = normalize_year(row[year_col])
+        except ValueError as err:
+            issues.append({"line": line, "problem": str(err)})
+            continue
+
+        branch = normalize_branch(row[branch_col], alias_map)
+        if branch is None:
+            issues.append({"line": line, "problem": f"Unknown branch: {row[branch_col]!r}"})
+            continue
+
+        for header, (metric, unit) in METRIC_COLS.items():
+            if header not in cols:
+                continue
+            raw = row[cols[header]]
+            if unit == "count":
+                value, out_unit = (None if pd.isna(raw) else float(raw)), "count"
+            else:
+                value, out_unit = to_lpa(raw, unit), "LPA"
+            records.append({"branch": branch, "academic_year": year, "metric": metric,
+                            "value": value, "unit": out_unit, "source_line": line})
+
+    return pd.DataFrame(records), issues
