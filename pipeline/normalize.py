@@ -44,3 +44,18 @@ def load_alias_map(path: Path = ALIAS_PATH) -> dict:
                 raise ValueError(f"Alias {key!r} maps to two branches")
             alias_map[key] = standard
     return alias_map
+
+def normalize_branch(raw, alias_map: dict):
+    """Return the standard branch name, or None if the alias is unknown."""
+    return alias_map.get(clean_text(raw))
+
+
+
+#UNITS
+TO_LPA = {"lpa": 1.0, "lakh": 1.0, "inr": 1 / 100_000}
+
+def to_lpa(value, unit: str):
+    """Convert a package to lakhs per annum. Missing values stay missing."""
+    if pd.isna(value):
+        return None
+    return round(float(value) * TO_LPA[clean_text(unit)], 2)
