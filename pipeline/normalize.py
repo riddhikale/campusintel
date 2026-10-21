@@ -30,3 +30,17 @@ def normalize_year(raw) -> str:
     if not 2000 <= start <= 2100:
         raise ValueError(f"Year out of range: {raw!r}")
     return f"{start}-{(start + 1) % 100:02d}"
+
+
+#BRANCHES
+def load_alias_map(path: Path = ALIAS_PATH) -> dict:
+    """Build {alias: standard_name} from the YAML config."""
+    mapping = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    alias_map = {}
+    for standard, aliases in mapping.items():
+        for alias in [standard, *aliases]:
+            key = clean_text(alias)
+            if alias_map.get(key, standard) != standard:
+                raise ValueError(f"Alias {key!r} maps to two branches")
+            alias_map[key] = standard
+    return alias_map
