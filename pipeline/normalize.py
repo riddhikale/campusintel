@@ -59,3 +59,25 @@ def to_lpa(value, unit: str):
     if pd.isna(value):
         return None
     return round(float(value) * TO_LPA[clean_text(unit)], 2)
+
+
+
+#COLUMN MAPPINGS
+BRANCH_COLS = {"branch", "department", "dept"}
+YEAR_COLS = {"year", "academic year", "ay"}
+METRIC_COLS = {   # header (lowercase) -> (standard metric, unit in the file)
+    "students placed": ("students_placed", "count"),
+    "placed": ("students_placed", "count"),
+    "avg ctc (lpa)": ("avg_ctc_lpa", "lpa"),
+    "average package (inr)": ("avg_ctc_lpa", "inr"),
+    "highest ctc (lpa)": ("highest_ctc_lpa", "lpa"),
+    "max package (inr)": ("highest_ctc_lpa", "inr"),
+}
+
+
+def _find_column(cols: dict, names: set):
+    for name in names:
+        if name in cols:
+            return cols[name]
+    raise ValueError(f"None of these columns found: {sorted(names)}")
+
