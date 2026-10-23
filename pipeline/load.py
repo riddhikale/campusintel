@@ -40,3 +40,41 @@ def split_rows(df: pd.DataFrame):
         df.loc[mask, "reject_reason"] = "avg_above_highest"
 
     return df[free()].drop(columns="reject_reason"), df[~free()]
+
+def get_or_create_college(session: Session, name: str) -> College:
+    college = session.scalar(select(College).where(College.name == name))
+    if college is None:
+        college = College(name=name)
+        session.add(college)
+        session.flush()
+    return college
+
+
+def load_report(session: Session, long_df: pd.DataFrame, *, college_name: str,
+                source_name: str, source_type: str, user: str,
+                url: str = None, year_claimed: str = None, dq_run_id: str = None) -> dict:
+    """Save one normalized report. Returns a reconciliation summary."""
+    college = get_or_create_college(session, college_name)
+
+    already = session.scalar(select(Source).where(Source.college_id == college.id,
+                                                  Source.name == source_name))
+    if already is not None:
+        raise ValueError(f"Source {source_name!r} is already loaded for {college_name!r}")
+
+    branch_ids = {b.standard_name: b.id for b in session.scalars(select(Branch))}
+    missing = set(long_df["branch"]) - set(branch_ids)
+    if missing:
+        raise ValueError(f"Branches not in the database (run the seed first): {sorted(missing)}")
+
+    clean, rejected = split_rows(long_df)
+
+    source = Source(college_id=college.id, name=source_name, source_type=source_type,
+                    url=url, year_claimed=year_claimed)
+    session.add(source)
+    session.flush()
+
+    for row in clean.itertuples():
+        session.add(PlacementMetric(
+            source_id=source.id, college_id=college.id,
+            branch_id=branch_ids[row.branch], academic_year=row.academic_year,
+            metric=row.metric, value=float(row.value), unit=row.unit))
