@@ -78,3 +78,21 @@ def load_report(session: Session, long_df: pd.DataFrame, *, college_name: str,
             source_id=source.id, college_id=college.id,
             branch_id=branch_ids[row.branch], academic_year=row.academic_year,
             metric=row.metric, value=float(row.value), unit=row.unit))
+
+
+    summary = {
+        "total": len(long_df),
+        "loaded": len(clean),
+        "rejected": rejected["reject_reason"].value_counts().to_dict(),
+    }
+    assert summary["loaded"] + sum(summary["rejected"].values()) == summary["total"]
+
+    session.add(AuditLog(
+        user=user, action="upload", table_name="placement_metrics",
+        new_value=json.dumps({"source": source_name, "college": college_name,
+                              "dq_run_id": dq_run_id, **summary})))
+    session.commit()
+
+    summary["source_id"] = source.id
+    summary["rejected_rows"] = rejected
+    return summary
