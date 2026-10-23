@@ -59,3 +59,31 @@ def check_avg_not_above_highest(df: pd.DataFrame) -> dict:
     return _result("avg_not_above_highest", len(both), bad.to_dict("records"))
 
 
+RULES = [
+    check_required_values,
+    check_non_negative,
+    check_no_exact_duplicates,
+    check_no_conflicting_duplicates,
+    check_avg_not_above_highest,
+]
+
+
+def run_all(df: pd.DataFrame) -> list:
+    if df.empty:
+        return []
+    return [rule(df) for rule in RULES]
+
+
+def scorecard(results: list) -> pd.DataFrame:
+    return pd.DataFrame([{k: r[k] for k in ("rule", "checked", "passed", "failed")}
+                         for r in results])
+
+
+def save_results(session: Session, results: list, run_id: str = None) -> str:
+    """Store one row per rule in dq_results, all sharing a run_id."""
+    run_id = run_id or uuid.uuid4().hex[:8]
+    for r in results:
+        session.add(DQResult(run_id=run_id, rule_name=r["rule"],
+                             passed=r["passed"], failed=r["failed"]))
+    session.commit()
+    return run_id
