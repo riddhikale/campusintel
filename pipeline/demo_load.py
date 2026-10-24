@@ -23,3 +23,19 @@ with SessionLocal() as session:
         raw = pd.read_csv(ROOT / "data" / "samples" / f"{file_stem}.csv")
         long_df, issues = normalize_table(raw, alias_map)
         run_id = save_results(session, run_all(long_df))
+
+        try:
+            s = load_report(session, long_df, college_name=college,
+                            source_name=f"{file_stem}.csv", source_type="official",
+                            user="demo", dq_run_id=run_id)
+        except ValueError as err:
+            print(f"{college}: skipped ({err})\n")
+            continue
+
+        print(f"=== {college}: {s['loaded']} loaded, {sum(s['rejected'].values())} rejected "
+              f"(of {s['total']})")
+        print("Rejected by reason:", s["rejected"])
+        if len(s["rejected_rows"]):
+            print(s["rejected_rows"][["branch", "academic_year", "metric", "value",
+                                      "source_line", "reject_reason"]].to_string(index=False))
+        print()
