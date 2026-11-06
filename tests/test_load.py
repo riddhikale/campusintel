@@ -32,3 +32,31 @@ def session():
     with Session(engine) as s:
         seed_branches(s, ROOT / "config" / "branch_aliases.yaml")
         yield s
+
+
+def test_split_rows_assigns_the_right_reasons():
+    clean, rejected = split_rows(make_df())
+    assert len(clean) == 2
+    assert rejected["reject_reason"].value_counts().to_dict() == {
+        "conflicting_duplicate": 2, "avg_above_highest": 2,
+        "exact_duplicate": 1, "missing_value": 1}
+
+
+def test_load_report_balances_and_writes_audit(session):
+    summary = load_report(session, make_df(), college_name="Test College",
+                          source_name="t.csv", source_type="official", user="tester")
+
+    assert summary["loaded"] == 2
+    assert summary["loaded"] + sum(summary["rejected"].values()) == summary["total"]
+    assert len(session.scalars(select(PlacementMetric)).all()) == 2
+
+    log = session.scalars(select(AuditLog)).one()
+    assert log.action == "upload" and log.user == "tester"
+
+
+def test_loading_same_source_twice_is_refused(session):
+    kwargs = dict(college_name="Test College", source_name="t.csv",
+                  source_type="official", user="tester")
+    load_report(session, make_df(), **kwargs)
+    with pytest.raises(ValueError, match="already loaded"):
+        load_report(session, make_df(), **kwargs)
