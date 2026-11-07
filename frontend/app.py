@@ -107,3 +107,27 @@ with tab_conflicts:
             st.caption("The 'hint' column lists possible reasons, not confirmed causes.")
         with st.expander("Show agreeing comparisons"):
             st.dataframe(result[result["status"] == "agree"])
+
+
+with tab_quality:
+    audit_tbl = audit_table(audit)
+    summ = dq_summary(dq, audit_tbl)
+    if summ.empty:
+        st.info("No validation runs recorded yet.")
+    else:
+        summ["label"] = summ["source"] + " (" + summ["run"] + ")"
+        st.plotly_chart(px.bar(summ, x="label", y="pass_rate_pct", range_y=[0, 100],
+                               title="Validation pass rate per run (%)"))
+        st.dataframe(summ.drop(columns="label"))
+        st.caption("Pass rate = share of rule checks that passed. Rejected rows were "
+                   "quarantined, never silently dropped.")
+
+
+with tab_audit:
+    audit_tbl = audit_table(audit)
+    if audit_tbl.empty:
+        st.info("No audit entries yet.")
+    else:
+        st.dataframe(audit_tbl)
+        st.caption("Every upload records who loaded what, when, and how many rows were "
+                   "loaded versus rejected.")
