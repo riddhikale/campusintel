@@ -29,22 +29,44 @@ if raw.empty:
     st.stop()
 
 
-st.sidebar.header("Filters")
-if st.sidebar.button("Refresh data"):
-    st.cache_data.clear()
-    st.rerun()
+with tab_conflicts:
+    result = reconcile(view)
+    if result.empty:
+        st.info("Only one source covers this selection, so there is nothing to compare yet. "
+                "Load a second source for this college.")
+    else:
+        s = summary(result)
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Comparisons", s["comparisons"])
+        c2.metric("Agree", s["agree"])
+        c3.metric("Conflicts", s["conflict"])
 
-college = st.sidebar.selectbox("College", sorted(raw["college"].unique()))
-college_raw = raw[raw["college"] == college]
-years = st.sidebar.multiselect("Academic years", sorted(college_raw["academic_year"].unique()),
-                               default=sorted(college_raw["academic_year"].unique()))
-branches = st.sidebar.multiselect("Branches", sorted(college_raw["branch"].unique()),
-                                  default=sorted(college_raw["branch"].unique()))
+        conflicts = result[result["status"] == "conflict"]
+        if conflicts.empty:
+            st.success("All sources agree within tolerance.")
+        else:
+            st.dataframe(conflicts.drop(columns=["college", "status"]))
+            st.caption("The 'hint' column lists possible reasons, not confirmed causes.")
+        with st.expander("Show agreeing comparisons"):
+            st.dataframe(result[result["status"] == "agree"])
 
-view = college_raw[college_raw["academic_year"].isin(years) & college_raw["branch"].isin(branches)]
-if view.empty:
-    st.info("No data for these filters.")
-    st.stop()
+with tab_conflicts:
+    result = reconcile(view)
+    if result.empty:
+        st.info("Only one source covers this selection, so there is nothing to compare yet. "
+                "Load a second source for this college.")
+    else:
+        s = summary(result)
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Comparisons", s["comparisons"])
+        c2.metric("Agree", s["agree"])
+        c3.metric("Conflicts", s["conflict"])
 
-tab_reality, tab_conflicts, tab_quality, tab_audit = st.tabs(
-    ["Reality Check", "Source conflicts", "Data quality", "Audit log"])
+        conflicts = result[result["status"] == "conflict"]
+        if conflicts.empty:
+            st.success("All sources agree within tolerance.")
+        else:
+            st.dataframe(conflicts.drop(columns=["college", "status"]))
+            st.caption("The 'hint' column lists possible reasons, not confirmed causes.")
+        with st.expander("Show agreeing comparisons"):
+            st.dataframe(result[result["status"] == "agree"])
