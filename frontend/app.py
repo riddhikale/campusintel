@@ -27,3 +27,24 @@ st.caption("Placement data you can trust: validated, normalized and reconciled a
 if raw.empty:
     st.warning("The database has no placement data yet. Run: python -m pipeline.demo_load")
     st.stop()
+
+
+st.sidebar.header("Filters")
+if st.sidebar.button("Refresh data"):
+    st.cache_data.clear()
+    st.rerun()
+
+college = st.sidebar.selectbox("College", sorted(raw["college"].unique()))
+college_raw = raw[raw["college"] == college]
+years = st.sidebar.multiselect("Academic years", sorted(college_raw["academic_year"].unique()),
+                               default=sorted(college_raw["academic_year"].unique()))
+branches = st.sidebar.multiselect("Branches", sorted(college_raw["branch"].unique()),
+                                  default=sorted(college_raw["branch"].unique()))
+
+view = college_raw[college_raw["academic_year"].isin(years) & college_raw["branch"].isin(branches)]
+if view.empty:
+    st.info("No data for these filters.")
+    st.stop()
+
+tab_reality, tab_conflicts, tab_quality, tab_audit = st.tabs(
+    ["Reality Check", "Source conflicts", "Data quality", "Audit log"])
