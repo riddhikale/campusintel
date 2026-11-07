@@ -85,3 +85,25 @@ with tab_reality:
                                 markers=True, title="Average package over time"))
 
     st.dataframe(wide.drop(columns="college"))
+
+
+with tab_conflicts:
+    result = reconcile(view)
+    if result.empty:
+        st.info("Only one source covers this selection, so there is nothing to compare yet. "
+                "Load a second source for this college.")
+    else:
+        s = summary(result)
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Comparisons", s["comparisons"])
+        c2.metric("Agree", s["agree"])
+        c3.metric("Conflicts", s["conflict"])
+
+        conflicts = result[result["status"] == "conflict"]
+        if conflicts.empty:
+            st.success("All sources agree within tolerance.")
+        else:
+            st.dataframe(conflicts.drop(columns=["college", "status"]))
+            st.caption("The 'hint' column lists possible reasons, not confirmed causes.")
+        with st.expander("Show agreeing comparisons"):
+            st.dataframe(result[result["status"] == "agree"])
