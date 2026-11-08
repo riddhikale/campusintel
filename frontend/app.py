@@ -35,6 +35,8 @@ if st.sidebar.button("Refresh data"):
     st.rerun()
 
 college = st.sidebar.selectbox("College", sorted(raw["college"].unique()))
+if "synthetic" in college.lower():
+    st.warning("Demo data: this college's numbers are made up for testing the pipeline.")
 college_raw = raw[raw["college"] == college]
 years = st.sidebar.multiselect("Academic years", sorted(college_raw["academic_year"].unique()),
                                default=sorted(college_raw["academic_year"].unique()))
