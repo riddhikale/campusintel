@@ -82,3 +82,13 @@ def dq_summary(dq: pd.DataFrame, audit_tbl: pd.DataFrame) -> pd.DataFrame:
     g["run"] = g["run_id"]
     g["pass_rate_pct"] = ((g["checks"] - g["failed"]) / g["checks"] * 100).round(1)
     return g.sort_values("run_time", ascending=False)[cols].reset_index(drop=True)
+
+def load_quality(audit_tbl: pd.DataFrame) -> pd.DataFrame:
+    """Rows accepted vs rejected for each loaded report."""
+    cols = ["source", "college", "loaded", "rejected", "total", "accepted_pct"]
+    d = audit_tbl.dropna(subset=["loaded"]).copy()
+    d["rejected"] = d["rejected"].fillna(0)
+    d["total"] = d["loaded"] + d["rejected"]
+    d = d[d["total"] > 0]
+    d["accepted_pct"] = (d["loaded"] / d["total"] * 100).round(1)
+    return d[cols].sort_values("accepted_pct").reset_index(drop=True)
