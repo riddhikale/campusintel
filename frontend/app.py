@@ -3,15 +3,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "pipeline" can be imported
 
+import pandas as pd
 import plotly.express as px
 import streamlit as st
 
 from pipeline.db import engine
 from pipeline.queries import (audit_table, dq_summary, fetch_audit, fetch_dq,
-                              fetch_metrics, to_wide, trusted_metrics)
+                              fetch_metrics, load_quality, to_wide, trusted_metrics)
 from pipeline.reconcile import reconcile, summary
 
 st.set_page_config(page_title="CampusIntel", layout="wide")
+
 
 @st.cache_data(ttl=60)
 def get_data():
@@ -37,6 +39,7 @@ if st.sidebar.button("Refresh data"):
 college = st.sidebar.selectbox("College", sorted(raw["college"].unique()))
 if "synthetic" in college.lower():
     st.warning("Demo data: this college's numbers are made up for testing the pipeline.")
+
 college_raw = raw[raw["college"] == college]
 years = st.sidebar.multiselect("Academic years", sorted(college_raw["academic_year"].unique()),
                                default=sorted(college_raw["academic_year"].unique()))
@@ -92,8 +95,10 @@ with tab_reality:
 with tab_conflicts:
     result = reconcile(view)
     if result.empty:
+        multi = raw.groupby("college")["source_id"].nunique()
+        ready = ", ".join(multi[multi > 1].index) or "none yet"
         st.info("Only one source covers this selection, so there is nothing to compare yet. "
-                "Load a second source for this college.")
+                f"Colleges with two or more sources: {ready}.")
     else:
         s = summary(result)
         c1, c2, c3 = st.columns(3)
@@ -113,17 +118,27 @@ with tab_conflicts:
 
 with tab_quality:
     audit_tbl = audit_table(audit)
-    summ = dq_summary(dq, audit_tbl)
-    if summ.empty:
-        st.info("No validation runs recorded yet.")
+    lq = load_quality(audit_tbl)
+    if lq.empty:
+        st.info("No loaded reports yet.")
     else:
-        summ["label"] = summ["source"] + " (" + summ["run"] + ")"
-        st.plotly_chart(px.bar(summ, x="label", y="pass_rate_pct", range_y=[0, 100],
-                               title="Validation pass rate per run (%)"))
-        st.dataframe(summ.drop(columns="label"))
-        st.caption("Pass rate = share of rule checks that passed. Rejected rows were "
-                   "quarantined, never silently dropped.")
+        lq["status"] = pd.cut(lq["accepted_pct"], bins=[-1, 70, 95, 101],
+                              labels=["Poor", "Fair", "Good"]).astype(str)
+        fig = px.bar(lq, x="accepted_pct", y="source", orientation="h", color="status",
+                     color_discrete_map={"Poor": "#e45756", "Fair": "#f2b134", "Good": "#54a24b"},
+                     text="accepted_pct", range_x=[0, 100],
+                     title="Share of each report's rows accepted into the database (%)")
+        fig.update_layout(yaxis_title=None, xaxis_title="Rows accepted (%)", legend_title=None)
+        st.plotly_chart(fig)
+        st.dataframe(lq.drop(columns="status"), hide_index=True)
+        st.caption("Rejected rows are quarantined with a reason, never silently dropped.")
 
+        summ = dq_summary(dq, audit_tbl)
+        summ = summ[~summ["source"].str.startswith("(validation only")]
+        with st.expander("Rule-level pass rates per run"):
+            st.dataframe(summ, hide_index=True)
+            st.caption("This counts rule checks, not rows, so it can look high even when "
+                       "many rows were rejected.")
 
 with tab_audit:
     audit_tbl = audit_table(audit)
