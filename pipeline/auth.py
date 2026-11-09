@@ -88,3 +88,4 @@ def authenticate(session: Session, username: str, password: str):
 
 def can(role: str, action: str) -> bool:
     return action in PERMISSIONS.get(role, set())
+
