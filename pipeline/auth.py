@@ -52,3 +52,39 @@ def validate_password(password: str) -> None:
         raise ValueError("Password must contain both letters and digits")
 
 
+def create_user(session: Session, username: str, password: str, role: str,
+                actor: str = "system") -> User:
+    username = username.strip().lower()
+    if not USERNAME_RE.match(username):
+        raise ValueError("Username must be 3-30 characters: letters, digits, '_' or '.'")
+    if role not in ROLES:
+        raise ValueError(f"Role must be one of {ROLES}")
+    validate_password(password)
+    if session.scalar(select(User).where(User.username == username)):
+        raise ValueError("Username already exists")
+
+    user = User(username=username, password_hash=hash_password(password), role=role)
+    session.add(user)
+    session.add(AuditLog(user=actor, action="create_user", table_name="users",
+                         new_value=json.dumps({"username": username, "role": role})))
+    session.commit()
+    return user
+
+
+def authenticate(session: Session, username: str, password: str):
+    """Return the User on success, otherwise None. Every attempt is audited."""
+    username = (username or "").strip().lower()
+    user = session.scalar(select(User).where(User.username == username))
+
+    stored = user.password_hash if user else _DUMMY_HASH
+    password_ok = verify_password(password or "", stored)
+
+    success = bool(user and user.is_active and password_ok)
+    session.add(AuditLog(user=username[:100] or "(blank)", table_name="users",
+                         action="login_success" if success else "login_failed"))
+    session.commit()
+    return user if success else None
+
+
+def can(role: str, action: str) -> bool:
+    return action in PERMISSIONS.get(role, set())
