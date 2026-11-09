@@ -3,8 +3,9 @@ import hmac
 import json
 import os
 import re
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pipeline.models import AuditLog, User
@@ -12,9 +13,11 @@ from pipeline.models import AuditLog, User
 ROLES = ("viewer", "analyst", "admin")
 PERMISSIONS = {
     "viewer": {"view"},
-    "analyst": {"view", "upload"},
-    "admin": {"view", "upload", "approve", "manage_users"},
+    "analyst": {"view", "view_audit", "upload"},
+    "admin": {"view", "view_audit", "upload", "approve", "manage_users"},
 }
+MAX_FAILED_LOGINS = 5
+LOCKOUT_MINUTES = 5
 MIN_PASSWORD_LENGTH = 10
 USERNAME_RE = re.compile(r"^[a-z0-9_.]{3,30}$")
 
