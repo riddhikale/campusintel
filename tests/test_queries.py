@@ -1,6 +1,6 @@
 import pandas as pd
 
-from pipeline.queries import audit_table, dq_summary, to_wide, trusted_metrics
+from pipeline.queries import audit_table, dq_summary, to_wide, trusted_metrics,load_quality
 
 COLS = ["college", "branch", "academic_year", "metric", "unit", "value",
         "source_id", "source_name", "source_type"]
@@ -46,3 +46,14 @@ def test_audit_table_unpacks_json_and_dq_summary_links_sources():
     s = dq_summary(dq, tbl).set_index("run")
     assert s.loc["run1", "source"] == "a.csv" and s.loc["run1", "pass_rate_pct"] == 90.0
     assert "validation only" in s.loc["run2", "source"]
+
+def test_load_quality_percentages():
+    audit = pd.DataFrame([
+        {"time": "t", "user": "demo", "action": "upload", "college": "B",
+         "source": "b.csv", "loaded": 6, "rejected": 12, "dq_run_id": "r1"},
+        {"time": "t", "user": "demo", "action": "upload", "college": "A",
+         "source": "a.csv", "loaded": 18, "rejected": 0, "dq_run_id": "r2"},
+    ])
+    lq = load_quality(audit)
+    assert lq.iloc[0]["source"] == "b.csv" and lq.iloc[0]["accepted_pct"] == 33.3
+    assert lq.iloc[1]["accepted_pct"] == 100.0
