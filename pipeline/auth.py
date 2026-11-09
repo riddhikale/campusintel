@@ -16,18 +16,19 @@ PERMISSIONS = {
     "analyst": {"view", "view_audit", "upload"},
     "admin": {"view", "view_audit", "upload", "approve", "manage_users"},
 }
-MAX_FAILED_LOGINS = 5
-LOCKOUT_MINUTES = 5
 MIN_PASSWORD_LENGTH = 10
 USERNAME_RE = re.compile(r"^[a-z0-9_.]{3,30}$")
+MAX_FAILED_LOGINS = 5
+LOCKOUT_MINUTES = 5
 
-# scrypt cost settings: deliberately slow and memory-hungry, so guessing is expensive
+
 _N, _R, _P = 2**14, 8, 1
+
 
 
 def hash_password(password: str) -> str:
     """Salted scrypt hash, stored as 'scrypt$n$r$p$salt$hash'."""
-    salt = os.urandom(16)                      # random per user, so equal passwords differ
+    salt = os.urandom(16)                      
     digest = hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P)
     return f"scrypt${_N}${_R}${_P}${salt.hex()}${digest.hex()}"
 
@@ -74,21 +75,46 @@ def create_user(session: Session, username: str, password: str, role: str,
     return user
 
 
+
+def is_locked_out(session: Session, username: str) -> bool:
+    """True if this username has too many recent failed logins."""
+    name = (username or "").strip().lower()[:100] or "(blank)"
+    since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=LOCKOUT_MINUTES)
+    failures = session.scalar(
+        select(func.count()).select_from(AuditLog).where(
+            AuditLog.action == "login_failed", AuditLog.user == name,
+            AuditLog.timestamp >= since))
+    return failures >= MAX_FAILED_LOGINS
+
+
 def authenticate(session: Session, username: str, password: str):
     """Return the User on success, otherwise None. Every attempt is audited."""
     username = (username or "").strip().lower()
+    name = username[:100] or "(blank)"
+
+    if is_locked_out(session, username):
+
+        session.add(AuditLog(user=name, table_name="users", action="login_blocked"))
+        session.commit()
+        return None
+
     user = session.scalar(select(User).where(User.username == username))
+
 
     stored = user.password_hash if user else _DUMMY_HASH
     password_ok = verify_password(password or "", stored)
 
     success = bool(user and user.is_active and password_ok)
-    session.add(AuditLog(user=username[:100] or "(blank)", table_name="users",
+    session.add(AuditLog(user=name, table_name="users",
                          action="login_success" if success else "login_failed"))
     session.commit()
     return user if success else None
 
 
+def log_logout(session: Session, username: str) -> None:
+    session.add(AuditLog(user=(username or "")[:100], table_name="users", action="logout"))
+    session.commit()
+
+
 def can(role: str, action: str) -> bool:
     return action in PERMISSIONS.get(role, set())
-
