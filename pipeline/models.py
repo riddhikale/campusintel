@@ -23,11 +23,13 @@ class College(Base):
 
 
 class Source(Base):
-    """Where a number came from: an official report, an aggregator site, a survey."""
+    """Where a number came from, plus its review status."""
     __tablename__ = "sources"
     __table_args__ = (
         CheckConstraint("source_type IN ('official', 'aggregator', 'survey')",
                         name="ck_source_type"),
+        CheckConstraint("status IN ('pending', 'approved', 'rejected')",
+                        name="ck_source_status"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -37,6 +39,12 @@ class Source(Base):
     url: Mapped[Optional[str]] = mapped_column(Text)
     year_claimed: Mapped[Optional[str]] = mapped_column(String(10))   # e.g. "2025-26"
     date_checked: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+    status: Mapped[str] = mapped_column(String(20), default="approved")
+    uploaded_by: Mapped[Optional[str]] = mapped_column(String(100))
+    reviewed_by: Mapped[Optional[str]] = mapped_column(String(100))
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    review_note: Mapped[Optional[str]] = mapped_column(Text)
 
     college: Mapped["College"] = relationship()
 
