@@ -1,10 +1,10 @@
 import pandas as pd
 from sqlalchemy import text
 
-TRUST = {"official": 1, "survey": 2, "aggregator": 3}   # lower = more trusted
-TOLERANCE = {"count": 0.0, "LPA": 0.02, "percent": 0.02}  # allowed relative difference
+TRUST = {"official": 1, "survey": 2, "aggregator": 3}   
+TOLERANCE = {"count": 0.0, "LPA": 0.02, "percent": 0.02} 
 
-QUERY = text("""
+_SELECT = """
 SELECT c.name AS college,
        COALESCE(b.standard_name, '(whole college)') AS branch,
        m.academic_year, m.metric, m.unit, m.value,
@@ -13,7 +13,12 @@ FROM placement_metrics m
 JOIN colleges c ON c.id = m.college_id
 JOIN sources  s ON s.id = m.source_id
 LEFT JOIN branches b ON b.id = m.branch_id
-""")
+"""
+#only approved reports are visible to the dashboard
+QUERY = text(_SELECT + "WHERE s.status = 'approved'")
+
+#for a reviewer: everything approved, plus the one pending report being reviewed
+REVIEW_QUERY = text(_SELECT + "WHERE s.status = 'approved' OR s.id = :sid")
 
 OUT_COLS = ["college", "branch", "academic_year", "metric", "trusted_source",
             "trusted_value", "other_source", "other_value", "diff_pct", "status", "hint"]
@@ -46,8 +51,8 @@ def reconcile(df: pd.DataFrame, tolerance: dict = TOLERANCE) -> pd.DataFrame:
     rows = []
     for key, g in df.groupby(keys):
         if g["source_id"].nunique() < 2:
-            continue                                   # one source: nothing to compare
-        g = g.sort_values(["trust", "source_name"])    # ties broken by name, so results are stable
+            continue                                  
+        g = g.sort_values(["trust", "source_name"])    
         ref = g.iloc[0]
         tol = tolerance.get(ref["unit"], 0.0)
 
