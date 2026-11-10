@@ -111,4 +111,22 @@ def load_report(session: Session, long_df: pd.DataFrame, *, college_name: str,
         session.add(QuarantinedRow(source_id=source.id, source_line=int(item["line"]),
                                    reason=item["problem"]))
 
-    
+    summary = {
+        "total": len(long_df),
+        "loaded": len(clean),
+        "rejected": rejected["reject_reason"].value_counts().to_dict(),
+        "unreadable_rows": len(issues or []),
+    }
+    assert summary["loaded"] + sum(summary["rejected"].values()) == summary["total"]
+
+    session.add(AuditLog(
+        user=user, action="upload" if status == "approved" else "submit",
+        table_name="placement_metrics",
+        new_value=json.dumps({"source": source_name, "college": college_name,
+                              "status": status, "uploaded_by": uploaded_by or user,
+                              "dq_run_id": dq_run_id, **summary})))
+    session.commit()
+
+    summary["source_id"] = source.id
+    summary["rejected_rows"] = rejected
+    return summary
