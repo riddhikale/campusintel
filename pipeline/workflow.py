@@ -60,3 +60,66 @@ def preview_upload(df_raw: pd.DataFrame) -> dict:
             "scorecard": scorecard(run_all(long_df))}
 
 
+
+def submit_report(session: Session, df_raw: pd.DataFrame, *, username: str, role: str,
+                  college_name: str, source_name: str, source_type: str,
+                  url: str = None, year_claimed: str = None) -> dict:
+    """Load a report as PENDING. It stays invisible until a different admin approves it."""
+    if not can(role, "upload"):
+        raise PermissionError("Your role cannot upload reports")
+    college_name, source_name = college_name.strip(), source_name.strip()
+    if not college_name or not source_name:
+        raise ValueError("College name and report name are required")
+    if source_type not in SOURCE_TYPES:
+        raise ValueError(f"Source type must be one of {SOURCE_TYPES}")
+    if source_taken(session, college_name, source_name):
+        raise ValueError(f"Source {source_name!r} is already loaded for {college_name!r}")
+
+    long_df, issues = _normalize_or_fail(df_raw)
+    seed_branches(session, ALIAS_PATH)
+    run_id = save_results(session, run_all(long_df))
+
+    return load_report(session, long_df, college_name=college_name, source_name=source_name,
+                       source_type=source_type, user=username, url=url,
+                       year_claimed=year_claimed, dq_run_id=run_id, status="pending",
+                       uploaded_by=username, issues=issues)
+
+
+
+def _review(session: Session, source_id: int, reviewer: str, role: str,
+            new_status: str, note: str = None) -> Source:
+    if not can(role, "approve"):
+        raise PermissionError("Your role cannot approve or reject reports")
+    source = session.get(Source, source_id)
+    if source is None:
+        raise ValueError("Report not found")
+    if source.status != "pending":
+        raise ValueError(f"Report is already {source.status}")
+    if source.uploaded_by and source.uploaded_by == reviewer:
+        raise PermissionError("Maker-checker rule: you cannot review a report you uploaded")
+    if new_status == "rejected" and not (note or "").strip():
+        raise ValueError("A reason is required to reject a report")
+
+    source.status = new_status
+    source.reviewed_by = reviewer
+    source.reviewed_at = datetime.now(timezone.utc)
+    source.review_note = (note or "").strip() or None
+    session.add(AuditLog(
+        user=reviewer, action="approve" if new_status == "approved" else "reject",
+        table_name="sources", old_value="pending",
+        new_value=json.dumps({"source": source.name, "college": source.college.name,
+                              "uploaded_by": source.uploaded_by, "note": source.review_note})))
+    session.commit()
+    return source
+
+
+def approve_report(session: Session, source_id: int, *, reviewer: str, role: str,
+                   note: str = None) -> Source:
+    return _review(session, source_id, reviewer, role, "approved", note)
+
+
+def reject_report(session: Session, source_id: int, *, reviewer: str, role: str,
+                  note: str) -> Source:
+    return _review(session, source_id, reviewer, role, "rejected", note)
+
+
