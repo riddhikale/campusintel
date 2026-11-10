@@ -123,3 +123,37 @@ def reject_report(session: Session, source_id: int, *, reviewer: str, role: str,
     return _review(session, source_id, reviewer, role, "rejected", note)
 
 
+
+def pending_overview(session: Session) -> pd.DataFrame:
+    return pd.read_sql(text("""
+        SELECT s.id AS source_id, c.name AS college, s.name AS source, s.source_type,
+               s.uploaded_by,
+               (SELECT COUNT(*) FROM placement_metrics m WHERE m.source_id = s.id) AS rows_loaded,
+               (SELECT COUNT(*) FROM quarantined_rows q WHERE q.source_id = s.id) AS rows_quarantined
+        FROM sources s JOIN colleges c ON c.id = s.college_id
+        WHERE s.status = 'pending' ORDER BY s.id"""), session.connection())
+
+
+def report_details(session: Session, source_id: int):
+    """(loaded metrics, quarantined rows) for one report."""
+    metrics = pd.read_sql(text("""
+        SELECT COALESCE(b.standard_name, '(whole college)') AS branch, m.academic_year,
+               m.metric, m.value, m.unit
+        FROM placement_metrics m LEFT JOIN branches b ON b.id = m.branch_id
+        WHERE m.source_id = :sid ORDER BY branch, m.academic_year, m.metric"""),
+        session.connection(), params={"sid": source_id})
+    quarantine = pd.read_sql(text("""
+        SELECT source_line, branch, academic_year, metric, value, reason
+        FROM quarantined_rows WHERE source_id = :sid ORDER BY source_line"""),
+        session.connection(), params={"sid": source_id})
+    return metrics, quarantine
+
+
+def review_conflicts(session: Session, source_id: int) -> pd.DataFrame:
+    """How would this pending report compare with data that is already approved?"""
+    source = session.get(Source, source_id)
+    result = reconcile(load_metrics_for_review(session, source_id))
+    if result.empty:
+        return result
+    mine = (result["trusted_source"] == source.name) | (result["other_source"] == source.name)
+    return result[mine].reset_index(drop=True)
