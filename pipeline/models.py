@@ -89,6 +89,19 @@ class PlacementMetric(Base):
     college: Mapped["College"] = relationship()
     branch: Mapped[Optional["Branch"]] = relationship()
 
+class QuarantinedRow(Base):
+    """A row that was NOT loaded, with the reason, so reviewers can see what was rejected."""
+    __tablename__ = "quarantined_rows"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"))
+    source_line: Mapped[Optional[int]] = mapped_column(Integer)   # line in the uploaded file
+    branch: Mapped[Optional[str]] = mapped_column(String(100))
+    academic_year: Mapped[Optional[str]] = mapped_column(String(10))
+    metric: Mapped[Optional[str]] = mapped_column(String(50))
+    value: Mapped[Optional[float]] = mapped_column(Float)
+    reason: Mapped[str] = mapped_column(Text)
+
 
 class DQResult(Base):
     """Result of one validation rule in one pipeline run."""
