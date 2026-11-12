@@ -6,6 +6,10 @@ from pipeline.auth import (authenticate, can, create_user, hash_password,
                            validate_password, verify_password)
 from pipeline.models import AuditLog, Base, User
 
+from datetime import datetime, timedelta, timezone
+
+from pipeline.auth import LOCKOUT_MINUTES, MAX_FAILED_LOGINS, is_locked_out, log_logout
+
 GOOD = "correct-horse-battery9"
 
 
@@ -91,3 +95,31 @@ def test_permissions():
     assert can("analyst", "upload") and not can("analyst", "approve")
     assert can("admin", "approve") and can("admin", "manage_users")
     assert not can("unknown-role", "view")
+
+def test_lockout_after_repeated_failures(session):
+    create_user(session, "asha", GOOD, "viewer")
+    for _ in range(MAX_FAILED_LOGINS):
+        assert authenticate(session, "asha", "wrong-password1") is None
+
+    assert is_locked_out(session, "asha")
+    assert authenticate(session, "asha", GOOD) is None       # even the right password is blocked
+    blocked = session.scalars(select(AuditLog).where(AuditLog.action == "login_blocked")).all()
+    assert len(blocked) == 1
+    assert not is_locked_out(session, "someone_else")        # other users are unaffected
+
+
+def test_lockout_expires(session):
+    create_user(session, "asha", GOOD, "viewer")
+    old = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=LOCKOUT_MINUTES + 1)
+    for _ in range(MAX_FAILED_LOGINS):
+        session.add(AuditLog(user="asha", action="login_failed", timestamp=old))
+    session.commit()
+
+    assert not is_locked_out(session, "asha")
+    assert authenticate(session, "asha", GOOD) is not None
+
+
+def test_logout_is_audited(session):
+    log_logout(session, "asha")
+    entry = session.scalars(select(AuditLog).where(AuditLog.action == "logout")).one()
+    assert entry.user == "asha"
