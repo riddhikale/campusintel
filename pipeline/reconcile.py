@@ -1,8 +1,8 @@
 import pandas as pd
 from sqlalchemy import text
 
-TRUST = {"official": 1, "survey": 2, "aggregator": 3}   
-TOLERANCE = {"count": 0.0, "LPA": 0.02, "percent": 0.02} 
+TRUST = {"official": 1, "survey": 2, "aggregator": 3}   # lower = more trusted
+TOLERANCE = {"count": 0.0, "LPA": 0.02, "percent": 0.02}  # allowed relative difference
 
 _SELECT = """
 SELECT c.name AS college,
@@ -14,17 +14,21 @@ JOIN colleges c ON c.id = m.college_id
 JOIN sources  s ON s.id = m.source_id
 LEFT JOIN branches b ON b.id = m.branch_id
 """
-#only approved reports are visible to the dashboard
+# Only approved reports are visible to the dashboard.
 QUERY = text(_SELECT + "WHERE s.status = 'approved'")
-
-#for a reviewer: everything approved, plus the one pending report being reviewed
+# For a reviewer: everything approved, plus the one pending report being reviewed.
 REVIEW_QUERY = text(_SELECT + "WHERE s.status = 'approved' OR s.id = :sid")
 
 OUT_COLS = ["college", "branch", "academic_year", "metric", "trusted_source",
             "trusted_value", "other_source", "other_value", "diff_pct", "status", "hint"]
 
+
 def load_metrics(session) -> pd.DataFrame:
     return pd.read_sql(QUERY, session.connection())
+
+
+def load_metrics_for_review(session, source_id: int) -> pd.DataFrame:
+    return pd.read_sql(REVIEW_QUERY, session.connection(), params={"sid": source_id})
 
 
 def likely_reason(metric: str, diff_pct: float) -> str:
@@ -51,8 +55,8 @@ def reconcile(df: pd.DataFrame, tolerance: dict = TOLERANCE) -> pd.DataFrame:
     rows = []
     for key, g in df.groupby(keys):
         if g["source_id"].nunique() < 2:
-            continue                                  
-        g = g.sort_values(["trust", "source_name"])    
+            continue                                   # one source: nothing to compare
+        g = g.sort_values(["trust", "source_name"])    # ties broken by name, so results are stable
         ref = g.iloc[0]
         tol = tolerance.get(ref["unit"], 0.0)
 
@@ -73,6 +77,7 @@ def reconcile(df: pd.DataFrame, tolerance: dict = TOLERANCE) -> pd.DataFrame:
             })
 
     return pd.DataFrame(rows, columns=OUT_COLS)
+
 
 def summary(result: pd.DataFrame) -> dict:
     return {"comparisons": len(result),
