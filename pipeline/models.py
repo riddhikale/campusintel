@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import (CheckConstraint, DateTime, Float, ForeignKey, Integer,
@@ -8,6 +8,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from datetime import datetime, timezone
 from sqlalchemy import (Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer,
                         String, Text, UniqueConstraint)
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 class Base(DeclarativeBase):
     pass
