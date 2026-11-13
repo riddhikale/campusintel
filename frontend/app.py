@@ -117,3 +117,64 @@ with tabs["Reality Check"]:
 
     st.dataframe(wide.drop(columns="college"))
 
+
+# Source conflicts 
+with tabs["Source conflicts"]:
+    result = reconcile(view)
+    if result.empty:
+        multi = raw.groupby("college")["source_id"].nunique()
+        ready = ", ".join(multi[multi > 1].index) or "none yet"
+        st.info("Only one source covers this selection, so there is nothing to compare yet. "
+                f"Colleges with two or more sources: {ready}.")
+    else:
+        s = summary(result)
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Comparisons", s["comparisons"])
+        c2.metric("Agree", s["agree"])
+        c3.metric("Conflicts", s["conflict"])
+
+        conflicts = result[result["status"] == "conflict"]
+        if conflicts.empty:
+            st.success("All sources agree within tolerance.")
+        else:
+            st.dataframe(conflicts.drop(columns=["college", "status"]))
+            st.caption("The 'hint' column lists possible reasons, not confirmed causes.")
+        with st.expander("Show agreeing comparisons"):
+            st.dataframe(result[result["status"] == "agree"])
+
+# Data quality 
+with tabs["Data quality"]:
+    audit_tbl = audit_table(audit)
+    lq = load_quality(audit_tbl)
+    if lq.empty:
+        st.info("No loaded reports yet.")
+    else:
+        lq["status"] = pd.cut(lq["accepted_pct"], bins=[-1, 70, 95, 101],
+                              labels=["Poor", "Fair", "Good"]).astype(str)
+        fig = px.bar(lq, x="accepted_pct", y="source", orientation="h", color="status",
+                     color_discrete_map={"Poor": "#e45756", "Fair": "#f2b134", "Good": "#54a24b"},
+                     text="accepted_pct", range_x=[0, 100],
+                     title="Share of each report's rows accepted into the database (%)")
+        fig.update_layout(yaxis_title=None, xaxis_title="Rows accepted (%)", legend_title=None)
+        st.plotly_chart(fig)
+        st.dataframe(lq.drop(columns="status"), hide_index=True)
+        st.caption("Rejected rows are quarantined with a reason, never silently dropped.")
+
+        summ = dq_summary(dq, audit_tbl)
+        summ = summ[~summ["source"].str.startswith("(validation only")]
+        with st.expander("Rule-level pass rates per run"):
+            st.dataframe(summ, hide_index=True)
+            st.caption("This counts rule checks, not rows, so it can look high even when "
+                       "many rows were rejected.")
+
+# Audit log (analysts and admins only)
+if "Audit log" in tabs:
+    with tabs["Audit log"]:
+        audit_tbl = audit_table(audit)
+        events = audit_tbl[audit_tbl["action"].isin(["upload", "submit", "approve", "reject"])]
+        if events.empty:
+            st.info("No audit entries yet.")
+        else:
+            st.dataframe(events, hide_index=True)
+            st.caption("Uploads, approvals and rejections are shown here. Login events are kept "
+                       "in the audit_log table.")
