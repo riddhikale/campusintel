@@ -35,3 +35,11 @@ def require_login() -> dict:
     st.stop()
 
 
+def sidebar_user_box(user: dict) -> None:
+    st.sidebar.markdown(f"Signed in as **{user['username']}** ({user['role']})")
+    if st.sidebar.button("Log out"):
+        with SessionLocal() as session:
+            log_logout(session, user["username"])
+        st.session_state.clear()
+        st.rerun()
+    st.sidebar.divider()
