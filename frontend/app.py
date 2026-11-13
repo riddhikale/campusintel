@@ -34,7 +34,7 @@ st.title("CampusIntel")
 st.caption("Placement data you can trust: validated, normalized and reconciled across sources.")
 sidebar_user_box(user)
 
-# ---------- tabs depend on the role ----------
+# tabs depend on the role
 tab_names = ["Reality Check", "Source conflicts", "Data quality"]
 if can(user["role"], "view_audit"):
     tab_names.append("Audit log")
@@ -43,4 +43,77 @@ if can(user["role"], "upload"):
 if can(user["role"], "approve"):
     tab_names.append("Review")
 tabs = dict(zip(tab_names, st.tabs(tab_names)))
+
+# Upload and Review do not depend on dashboard data, so they render first
+if "Upload" in tabs:
+    with tabs["Upload"]:
+        render_upload(user)
+if "Review" in tabs:
+    with tabs["Review"]:
+        render_review(user)
+
+if raw.empty:
+    with tabs["Reality Check"]:
+        st.warning("There is no approved placement data yet. "
+                   "Run: python -m pipeline.demo_load, or upload a report and have it approved.")
+    st.stop()
+
+# sidebar filters 
+st.sidebar.header("Filters")
+if st.sidebar.button("Refresh data"):
+    st.cache_data.clear()
+    st.rerun()
+
+college = st.sidebar.selectbox("College", sorted(raw["college"].unique()))
+college_raw = raw[raw["college"] == college]
+years = st.sidebar.multiselect("Academic years", sorted(college_raw["academic_year"].unique()),
+                               default=sorted(college_raw["academic_year"].unique()))
+branches = st.sidebar.multiselect("Branches", sorted(college_raw["branch"].unique()),
+                                  default=sorted(college_raw["branch"].unique()))
+
+view = college_raw[college_raw["academic_year"].isin(years) & college_raw["branch"].isin(branches)]
+if view.empty:
+    with tabs["Reality Check"]:
+        st.info("No data for these filters.")
+    st.stop()
+
+# reality check
+with tabs["Reality Check"]:
+    if "synthetic" in college.lower():
+        st.warning("Demo data: this college's numbers are made up for testing the pipeline.")
+
+    wide = to_wide(trusted_metrics(view))
+    st.caption("Each number comes from the most trusted source available for that fact.")
+
+    year = st.selectbox("Year", sorted(wide["academic_year"].unique(), reverse=True))
+    cur = wide[wide["academic_year"] == year]
+
+    placed = cur["students_placed"].sum()
+    both = cur.dropna(subset=["students_placed", "avg_ctc_lpa"])
+    weighted = ((both["avg_ctc_lpa"] * both["students_placed"]).sum() / both["students_placed"].sum()
+                if both["students_placed"].sum() > 0 else None)
+    best = cur["highest_ctc_lpa"].max()
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Students placed", f"{placed:,.0f}")
+    c2.metric("Typical package (placed-weighted avg)",
+              f"{weighted:.1f} LPA" if weighted else "n/a")
+    c3.metric("Highest package", f"{best:.0f} LPA" if best == best else "n/a")
+    c4.metric("Highest / typical",
+              f"{best / weighted:.1f}x" if weighted and best == best else "n/a")
+    st.caption("The headline 'highest package' is usually a few times the typical outcome. "
+               "Our data has averages but no medians, so 'typical' is the average weighted by "
+               "students placed.")
+
+    bars = cur.melt(id_vars="branch", value_vars=["avg_ctc_lpa", "highest_ctc_lpa"],
+                    var_name="measure", value_name="LPA")
+    bars["measure"] = bars["measure"].map({"avg_ctc_lpa": "Average", "highest_ctc_lpa": "Highest"})
+    st.plotly_chart(px.bar(bars, x="branch", y="LPA", color="measure", barmode="group",
+                           title=f"Average vs highest package, {year}"))
+
+    if wide["academic_year"].nunique() > 1:
+        st.plotly_chart(px.line(wide, x="academic_year", y="avg_ctc_lpa", color="branch",
+                                markers=True, title="Average package over time"))
+
+    st.dataframe(wide.drop(columns="college"))
 
