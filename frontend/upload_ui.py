@@ -38,4 +38,33 @@ def render_upload(user: dict) -> None:
     st.markdown("**Preview of your file**")
     st.dataframe(df_raw.head(10), hide_index=True)
 
-    
+    n_clean, n_bad, n_unread = len(preview["clean"]), len(preview["rejected"]), len(preview["issues"])
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Values that will be loaded", n_clean)
+    m2.metric("Values quarantined", n_bad)
+    m3.metric("Rows we could not read", n_unread)
+
+    if n_bad:
+        with st.expander("Why values were quarantined"):
+            st.dataframe(preview["rejected"][["source_line", "branch", "academic_year", "metric",
+                                              "value", "reject_reason"]], hide_index=True)
+    if n_unread:
+        with st.expander("Rows we could not read"):
+            st.dataframe(pd.DataFrame(preview["issues"]), hide_index=True)
+    with st.expander("Data quality checks"):
+        st.dataframe(preview["scorecard"], hide_index=True)
+
+    if st.button("Submit for approval", type="primary"):
+        name = source_name.strip() or file.name
+        with SessionLocal() as session:
+            try:
+                s = submit_report(session, df_raw, username=user["username"], role=user["role"],
+                                  college_name=college, source_name=name,
+                                  source_type=source_type, url=url.strip() or None)
+            except (ValueError, PermissionError) as err:
+                st.error(str(err))
+                return
+        st.cache_data.clear()
+        st.success(f"Submitted '{name}': {s['loaded']} values loaded as pending, "
+                   f"{sum(s['rejected'].values()) + s['unreadable_rows']} quarantined. "
+                   "A different admin must approve it before it goes live.")
