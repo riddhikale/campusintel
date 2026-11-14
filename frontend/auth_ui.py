@@ -19,13 +19,16 @@ def require_login() -> dict:
         submitted = st.form_submit_button("Sign in")
 
     if submitted:
+        info = None
         with SessionLocal() as session:
             found = authenticate(session, username, password)
-            locked = (not found) and is_locked_out(session, username)
+            if found:
+                # Copy plain values while the session is still open.
+                info = {"username": found.username, "role": found.role}
+            locked = (info is None) and is_locked_out(session, username)
 
-        if found:
-            # Store plain values, not the database object, which is closed after this block.
-            st.session_state["user"] = {"username": found.username, "role": found.role}
+        if info:
+            st.session_state["user"] = info
             st.rerun()
         elif locked:
             st.error("Too many failed attempts. Please wait a few minutes and try again.")
