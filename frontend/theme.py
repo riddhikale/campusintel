@@ -31,3 +31,46 @@ div.block-container{padding-top:2rem}
 </style>"""
 
 
+def inject_css() -> None:
+    st.markdown(CSS, unsafe_allow_html=True)
+
+
+def hero_html(title: str, subtitle: str = "", chips=()) -> str:
+    # Everything is escaped: college names come from user uploads.
+    chip_html = "".join(
+        f'<span class="ci-chip{"" if i == 0 else " soft"}">{html.escape(str(c))}</span>'
+        for i, c in enumerate(chips))
+    return (f'<div class="ci-hero"><div><div class="ci-title">{html.escape(title)}</div>'
+            f'<div class="ci-sub">{html.escape(subtitle)}</div></div>'
+            f'<div class="ci-chips">{chip_html}</div></div>')
+
+
+def kpi_html(items) -> str:
+    """items: (label, value, sub, color) tuples."""
+    cards = "".join(
+        f'<div class="ci-kpi" style="background:{color}"><div class="l">{html.escape(str(label))}</div>'
+        f'<div class="v">{html.escape(str(value))}</div><div class="s">{html.escape(str(sub))}</div></div>'
+        for label, value, sub, color in items)
+    return f'<div class="ci-kpis">{cards}</div>'
+
+
+def hero(title: str, subtitle: str = "", chips=()) -> None:
+    st.markdown(hero_html(title, subtitle, chips), unsafe_allow_html=True)
+
+
+def kpi_row(items) -> None:
+    st.markdown(kpi_html(items), unsafe_allow_html=True)
+
+
+def style_fig(fig, height: int = 380):
+    """One look for every chart."""
+    fig.update_layout(
+        template="plotly_white", colorway=COLORWAY, height=height,
+        margin=dict(l=10, r=10, t=55, b=10),
+        font=dict(family="Segoe UI, Inter, sans-serif", color="#0f1b2d"),
+        title_font=dict(family="Georgia, serif", size=18),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        hoverlabel=dict(bgcolor=NAVY, font_color="#ffffff"), legend_title_text="")
+    fig.update_xaxes(showgrid=False)
+    fig.update_yaxes(gridcolor="#e5e9f2")
+    return fig
