@@ -10,7 +10,7 @@ import streamlit as st
 from frontend.auth_ui import require_login, sidebar_user_box
 from frontend.review_ui import render_review
 from frontend.theme import (AMBER, BLUE, CYAN, INDIGO, LIGHT_BLUE, RED, SLATE, hero,
-                            inject_css, kpi_row, style_fig)
+                            inject_css, kpi_row, set_brand, style_fig)
 from frontend.upload_ui import render_upload
 from pipeline.auth import can
 from pipeline.db import engine
@@ -23,6 +23,7 @@ inject_css()
 
 # ---------- login gate: nothing below runs until someone signs in ----------
 user = require_login()
+set_brand()
 
 
 @st.cache_data(ttl=60)
