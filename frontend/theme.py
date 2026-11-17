@@ -73,3 +73,89 @@ div.block-container{padding-top:8vh;max-width:1050px}
 </style>"""
 
 
+def ensure_assets() -> None:
+    """Write the logo files the sidebar needs (only when missing or changed)."""
+    ASSETS.mkdir(exist_ok=True)
+    for name, content in (("logo.svg", LOGO_SVG), ("icon.svg", ICON_SVG)):
+        path = ASSETS / name
+        if not path.exists() or path.read_text(encoding="utf-8") != content:
+            path.write_text(content, encoding="utf-8")
+
+
+def set_brand() -> None:
+    """Logo at the top of the sidebar on every page."""
+    try:
+        ensure_assets()
+        try:
+            st.logo(str(ASSETS / "logo.svg"), icon_image=str(ASSETS / "icon.svg"), size="large")
+        except TypeError:                    # older Streamlit without the size option
+            st.logo(str(ASSETS / "logo.svg"), icon_image=str(ASSETS / "icon.svg"))
+    except Exception:
+        st.sidebar.markdown("**CampusIntel**")
+
+
+def inject_css() -> None:
+    st.markdown(CSS, unsafe_allow_html=True)
+
+
+def hide_sidebar() -> None:
+    st.markdown(LOGIN_CSS, unsafe_allow_html=True)
+
+
+def hero_html(title: str, subtitle: str = "", chips=()) -> str:
+    # Everything is escaped: college names come from user uploads.
+    chip_html = "".join(
+        f'<span class="ci-chip{"" if i == 0 else " soft"}">{html.escape(str(c))}</span>'
+        for i, c in enumerate(chips))
+    return (f'<div class="ci-hero"><div class="ci-brandrow">{ICON_SVG}<div>'
+            f'<div class="ci-eyebrow">CampusIntel</div>'
+            f'<div class="ci-title">{html.escape(title)}</div>'
+            f'<div class="ci-sub">{html.escape(subtitle)}</div></div></div>'
+            f'<div class="ci-chips">{chip_html}</div></div>')
+
+
+def kpi_html(items) -> str:
+    """items: (label, value, sub, color) tuples."""
+    cards = "".join(
+        f'<div class="ci-kpi" style="background:{color}"><div class="l">{html.escape(str(label))}</div>'
+        f'<div class="v">{html.escape(str(value))}</div><div class="s">{html.escape(str(sub))}</div></div>'
+        for label, value, sub, color in items)
+    return f'<div class="ci-kpis">{cards}</div>'
+
+
+def login_panel_html() -> str:
+    points = ["Every report is checked before it goes live",
+              "Conflicts between sources are flagged",
+              "Every upload and approval is logged"]
+    items = "".join(f"<li>{html.escape(p)}</li>" for p in points)
+    return (f'<div class="ci-login-panel">{ICON_SVG}<div class="ci-login-name">CampusIntel</div>'
+            f'<div class="ci-login-tag">Placement data you can trust</div><ul>{items}</ul></div>')
+
+
+def user_box_html(username: str, role: str) -> str:
+    initial = html.escape((username or "?")[:1].upper())
+    return (f'<div class="ci-user"><div class="ci-av">{initial}</div><div>'
+            f'<div class="ci-un">{html.escape(username)}</div>'
+            f'<div class="ci-ur">{html.escape(role)}</div></div></div>')
+
+
+def hero(title: str, subtitle: str = "", chips=()) -> None:
+    st.markdown(hero_html(title, subtitle, chips), unsafe_allow_html=True)
+
+
+def kpi_row(items) -> None:
+    st.markdown(kpi_html(items), unsafe_allow_html=True)
+
+
+def style_fig(fig, height: int = 380):
+    """One look for every chart."""
+    fig.update_layout(
+        template="plotly_white", colorway=COLORWAY, height=height,
+        margin=dict(l=10, r=10, t=55, b=10),
+        font=dict(family="Segoe UI, Inter, sans-serif", color="#0f1b2d"),
+        title_font=dict(family="Georgia, serif", size=18),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        hoverlabel=dict(bgcolor=NAVY, font_color="#ffffff"), legend_title_text="")
+    fig.update_xaxes(showgrid=False)
+    fig.update_yaxes(gridcolor="#e5e9f2")
+    return fig
