@@ -159,3 +159,5 @@ def style_fig(fig, height: int = 380):
     fig.update_xaxes(showgrid=False)
     fig.update_yaxes(gridcolor="#e5e9f2")
     return fig
+
+    
