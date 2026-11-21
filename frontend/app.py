@@ -229,13 +229,13 @@ if can(user["role"], "approve"):
     pages.append(st.Page(page_review, title="Review", icon=":material/fact_check:"))
 
 pg = st.navigation(pages)
-sidebar_user_box(user)
 
 # ---------- sidebar filters, only on the pages that use them ----------
 if pg.title in FILTERED_PAGES:
     if raw.empty:
         st.warning("There is no approved placement data yet. "
                    "Run: python -m pipeline.demo_load, or upload a report and have it approved.")
+        sidebar_user_box(user)
         st.stop()
 
     st.sidebar.subheader("Filters")
@@ -252,4 +252,6 @@ if pg.title in FILTERED_PAGES:
     FILT.update(college=college, view=college_raw[college_raw["academic_year"].isin(years)
                                                   & college_raw["branch"].isin(branches)])
 
+# Drawn last, so the user box sits below the filters at the bottom of the sidebar.
+sidebar_user_box(user)
 pg.run()
