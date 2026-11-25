@@ -72,3 +72,15 @@ DOCK_CSS = """<style>
 LOCK_SVG = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
             'stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" '
             'height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>')
+
+def login_left_html() -> str:
+    points = ["Every report is checked before it goes live",
+              "Conflicts between sources are flagged",
+              "Every upload and approval is logged"]
+    items = "".join(f"<li><span>&#10003;</span>{html.escape(p)}</li>" for p in points)
+    return (f'<div class="lg-left">{ICON_SVG}<div class="lg-name">CampusIntel</div>'
+            f'<div class="lg-tag">Placement data you can trust</div><ul class="lg-pts">{items}</ul>'
+            '<div class="lg-lbl">SAMPLE PREVIEW</div><div class="lg-cards">'
+            '<div class="lg-card"><b>154</b><span>Students placed</span></div>'
+            '<div class="lg-card"><b>17.1 LPA</b><span>Typical package</span></div>'
+            '<div class="lg-card"><b>3</b><span>Conflicts flagged</span></div></div></div>')
