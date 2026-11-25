@@ -58,3 +58,17 @@ div.block-container{max-width:1100px;padding-top:9vh}
 @media (max-width:700px){.lg-cards,.lg-lbl{display:none}.st-key-login_card{padding:1.8rem 1.4rem 1.3rem}}
 </style>"""
 
+DOCK_CSS = """<style>
+[data-testid="stSidebarContent"]{display:flex;flex-direction:column}
+[data-testid="stSidebarUserContent"]{flex:1 1 auto;display:flex;flex-direction:column}
+.st-key-user_dock{margin-top:auto;position:sticky;bottom:0;z-index:10;background:#0f2747;border-top:1px solid rgba(255,255,255,.14);padding:12px 4px 6px}
+.st-key-user_dock [data-testid="stButton"],.st-key-user_dock button{width:100%}
+.ud-card{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ud-av{flex:none;width:38px;height:38px;border-radius:50%;background:#2563eb;color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:600}
+.ud-n{font-weight:600;color:#ffffff;line-height:1.2}
+.ud-r{font-size:.78rem;color:#9fb8e4;text-transform:capitalize}
+</style>"""
+
+LOCK_SVG = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+            'stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" '
+            'height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>')
