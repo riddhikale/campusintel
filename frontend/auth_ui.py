@@ -84,3 +84,99 @@ def login_left_html() -> str:
             '<div class="lg-card"><b>154</b><span>Students placed</span></div>'
             '<div class="lg-card"><b>17.1 LPA</b><span>Typical package</span></div>'
             '<div class="lg-card"><b>3</b><span>Conflicts flagged</span></div></div></div>')
+
+
+def login_card_head_html() -> str:
+    return (f'<div class="lg-ico">{LOCK_SVG}</div><div class="lg-ft">Welcome back</div>'
+            '<div class="lg-fs">Sign in to your CampusIntel account</div>')
+
+
+def login_note_html() -> str:
+    return ('<div class="lg-note"><div><b>Secure sign-in.</b> Accounts lock for a few minutes '
+            f'after {MAX_FAILED_LOGINS} failed attempts. No account yet? Ask an admin to create '
+            'one. This is a demo project, and some of the data is synthetic.</div></div>')
+
+
+def user_card_html(username: str, role: str) -> str:
+    initial = html.escape((username or "?")[:1].upper())
+    return (f'<div class="ud-card"><div class="ud-av">{initial}</div><div>'
+            f'<div class="ud-n">{html.escape(username)}</div>'
+            f'<div class="ud-r">{html.escape(role)}</div></div></div>')
+
+
+def _submit(label: str):
+    """Full-width submit button, on old and new Streamlit versions."""
+    try:
+        return st.form_submit_button(label, type="primary", width="stretch")
+    except TypeError:
+        return st.form_submit_button(label, type="primary", use_container_width=True)
+
+
+def require_login() -> dict:
+    """Show the login page and stop until someone is signed in."""
+    user = st.session_state.get("user")
+    if user:
+        return user
+
+    st.markdown(LOGIN_CSS, unsafe_allow_html=True)
+    try:
+        left, right = st.columns([1.2, 1], gap="large", vertical_alignment="center")
+    except TypeError:                        # older Streamlit
+        left, right = st.columns([1.2, 1], gap="large")
+
+    with left:
+        st.markdown(login_left_html(), unsafe_allow_html=True)
+
+    with right:
+        try:
+            card = st.container(key="login_card")
+        except TypeError:
+            card = st.container(border=True)
+        with card:
+            st.markdown(login_card_head_html(), unsafe_allow_html=True)
+            try:
+                form = st.form("login", border=False)
+            except TypeError:
+                form = st.form("login")
+            with form:
+                username = st.text_input("Username", placeholder="Enter your username")
+                password = st.text_input("Password", type="password",
+                                         placeholder="Enter your password")
+                submitted = _submit("Sign in")
+
+            if submitted:
+                info = None
+                with SessionLocal() as session:
+                    found = authenticate(session, username, password)
+                    if found:
+                        # Copy plain values while the session is still open.
+                        info = {"username": found.username, "role": found.role}
+                    locked = (info is None) and is_locked_out(session, username)
+
+                if info:
+                    st.session_state["user"] = info
+                    st.rerun()
+                elif locked:
+                    st.error("Too many failed attempts. Please wait a few minutes and try again.")
+                else:
+                    st.error("Invalid username or password.")   # same message for every failure
+
+            st.markdown(login_note_html(), unsafe_allow_html=True)
+
+    st.stop()
+
+
+def sidebar_user_box(user: dict) -> None:
+    """User card and Log out button, pinned to the bottom of the sidebar."""
+    st.sidebar.markdown(DOCK_CSS, unsafe_allow_html=True)
+    try:
+        dock = st.sidebar.container(key="user_dock")
+    except TypeError:
+        dock = st.sidebar.container()
+    with dock:
+        st.markdown(user_card_html(user["username"], user["role"]), unsafe_allow_html=True)
+        if st.button("Log out", icon=":material/logout:", key="logout_btn"):
+            with SessionLocal() as session:
+                log_logout(session, user["username"])
+            st.session_state.clear()
+            st.rerun()
