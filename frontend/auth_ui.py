@@ -32,13 +32,16 @@ div.block-container,[data-testid="stMainBlockContainer"]{max-width:100% !importa
 
 .st-key-login_left [data-testid="stWidgetLabel"] p{color:#c9d8f2;font-weight:600;font-size:1.1rem}
 .st-key-login_left [data-baseweb="input"],.st-key-login_left [data-baseweb="base-input"]{
-  background:rgba(255,255,255,.07);border-radius:12px}
+  background:#ffffff !important;border-radius:12px}
 .st-key-login_left [data-baseweb="input"]{border:1px solid #2c4a78}
 .st-key-login_left [data-baseweb="input"]:focus-within{border-color:#60a5fa;box-shadow:0 0 0 3px rgba(96,165,250,.25)}
-.st-key-login_left input{background:transparent;color:#ffffff;caret-color:#ffffff;font-size:1.1rem;
+.st-key-login_left input{background:transparent !important;color:#000000 !important;
+  -webkit-text-fill-color:#000000 !important;caret-color:#000000;font-size:1.1rem;
   padding-top:1rem;padding-bottom:1rem}
-.st-key-login_left input::placeholder{color:#7f93b3}
-.st-key-login_left [data-baseweb="input"] svg{fill:#9fb8e4}
+.st-key-login_left input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color:#000000 !important}
+.st-key-login_left input::placeholder{color:#6b7280;-webkit-text-fill-color:#6b7280}
+.st-key-login_left [data-baseweb="input"] svg{fill:#374151}
 [data-testid="InputInstructions"]{display:none}
 .st-key-login_left .stButton,.st-key-login_left [data-testid="stFormSubmitButton"],
 .st-key-login_left [data-testid="stFormSubmitButton"]>div,.st-key-login_left button{width:100% !important}
