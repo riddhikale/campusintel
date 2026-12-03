@@ -77,10 +77,6 @@ DOCK_CSS = """<style>
 ILLUSTRATION = (
     '<svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">'
     '<ellipse cx="210" cy="284" rx="160" ry="8" fill="#0f2747" opacity=".25"/>'
-    # floating stat card
-    '<rect x="24" y="52" width="112" height="46" rx="10" fill="#ffffff"/>'
-    '<text x="38" y="73" font-family="Georgia,serif" font-size="16" fill="#0f2747">17.1 LPA</text>'
-    '<text x="38" y="90" font-family="sans-serif" font-size="10" fill="#64748b">Typical package</text>'
     # dashboard card
     '<rect x="120" y="112" width="190" height="168" rx="14" fill="#ffffff"/>'
     '<rect x="138" y="128" width="72" height="10" rx="5" fill="#2563eb"/>'
