@@ -10,7 +10,7 @@ from pipeline.validate import run_all, save_results
 REPORTS = [
     ("college_a", "College A (synthetic)"),
     ("college_b", "College B (synthetic)"),
-    ("vjti_official_sample", "VJTI"),
+    ("college_c_official_sample", "College C"),
 ]
 
 Base.metadata.create_all(engine)

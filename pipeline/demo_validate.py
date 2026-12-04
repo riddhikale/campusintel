@@ -8,7 +8,7 @@ from pipeline.validate import run_all, save_results, scorecard
 Base.metadata.create_all(engine)      # make sure the tables exist
 alias_map = load_alias_map()
 
-for name in ["college_a", "college_b", "vjti_official_sample"]:
+for name in ["college_a", "college_b", "college_c_official_sample"]:
     raw = pd.read_csv(ROOT / "data" / "samples" / f"{name}.csv")
     long_df, issues = normalize_table(raw, alias_map)
     results = run_all(long_df)
