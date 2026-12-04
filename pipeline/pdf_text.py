@@ -14,6 +14,6 @@ def pdf_pages(path) -> list[str]:
 if __name__ == "__main__":
     src = Path(sys.argv[1])
     pages = pdf_pages(src)
-    out = Path("data/samples") / (src.stem + ".txt")
+    out = Path("data/raw") / (src.stem + ".txt")
     out.write_text(PAGE_BREAK.join(pages), encoding="utf-8")
     print(f"Saved {len(pages)} page(s) to {out}")
