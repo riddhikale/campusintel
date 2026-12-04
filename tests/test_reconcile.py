@@ -16,8 +16,8 @@ def test_single_source_is_not_compared():
 
 def test_official_is_the_reference_and_difference_is_flagged():
     df = make([
-        ("X", "IT", "2024-25", "avg_ctc_lpa", "LPA", 14.1, 2, "site.csv", "aggregator"),
-        ("X", "IT", "2024-25", "avg_ctc_lpa", "LPA", 15.0, 1, "official.csv", "official"),
+        ("X", "IT", "2024-25", "avg_ctc_lpa", "LPA", 9.4, 2, "site.csv", "aggregator"),
+        ("X", "IT", "2024-25", "avg_ctc_lpa", "LPA", 10.0, 1, "official.csv", "official"),
     ])
     r = reconcile(df).iloc[0]
     assert r["trusted_source"] == "official.csv"
@@ -28,8 +28,8 @@ def test_official_is_the_reference_and_difference_is_flagged():
 
 def test_small_package_difference_is_within_tolerance():
     df = make([
-        ("X", "IT", "2024-25", "avg_ctc_lpa", "LPA", 14.62, 1, "official.csv", "official"),
-        ("X", "IT", "2024-25", "avg_ctc_lpa", "LPA", 14.6, 2, "site.csv", "aggregator"),
+        ("X", "IT", "2024-25", "avg_ctc_lpa", "LPA", 9.8, 1, "official.csv", "official"),
+        ("X", "IT", "2024-25", "avg_ctc_lpa", "LPA", 9.78, 2, "site.csv", "aggregator"),
     ])
     assert reconcile(df).iloc[0]["status"] == "agree"
 

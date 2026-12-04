@@ -1,8 +1,8 @@
-from frontend.auth_ui import login_left_html, user_card_html
+from frontend.auth_ui import login_head_html, user_card_html
 
 
 def test_login_panel_has_the_brand():
-    out = login_left_html()
+    out = login_head_html()
     assert "CampusIntel" in out and "<svg" in out
 
 
