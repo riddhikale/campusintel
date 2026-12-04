@@ -23,3 +23,51 @@ Use only what is in the text. If a value is not stated, leave it out. Never gues
 Package values are in LPA.""" % sorted(ALLOWED_METRICS)
 
 
+class LLMUnavailable(Exception):
+    pass
+
+
+def scrub(text: str) -> str:
+    """Remove emails and phone numbers before sending text out."""
+    text = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "[email]", text)
+    return re.sub(r"\+?\d[\d\s-]{8,}\d", "[phone]", text)
+
+
+def validate_rows(raw_rows):
+    good, rejected = [], []
+    for r in raw_rows:
+        try:
+            ok = (
+                r["metric"] in ALLOWED_METRICS
+                and YEAR_RE.match(str(r["academic_year"]))
+                and isinstance(r["value"], (int, float))
+                and str(r["branch"]).strip()
+            )
+        except (KeyError, TypeError):
+            ok = False
+        (good if ok else rejected).append(r)
+    return good, rejected
+
+
+def extract_rows(text: str):
+    client = OpenAI(api_key=os.environ["LLM_API_KEY"], base_url=os.environ["LLM_BASE_URL"])
+    for attempt in range(len(WAITS) + 1):
+        try:
+            resp = client.chat.completions.create(
+                model=os.environ["LLM_MODEL"],
+                messages=[
+                    {"role": "system", "content": PROMPT},
+                    {"role": "user", "content": scrub(text)},
+                ],
+                temperature=0,
+            )
+            content = resp.choices[0].message.content.strip()
+            content = re.sub(r"^```(?:json)?|```$", "", content, flags=re.M).strip()
+            return validate_rows(json.loads(content).get("rows", []))
+        except json.JSONDecodeError:
+            return [], [{"error": "model did not return valid JSON"}]
+        except Exception as err:
+            code = getattr(err, "status_code", None)
+            if code not in RETRY_CODES or attempt == len(WAITS):
+                raise LLMUnavailable(f"{code}: {str(err)[:200]}") from err
+            time.sleep(WAITS[attempt])
