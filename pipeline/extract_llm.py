@@ -4,12 +4,12 @@ import re
 import time
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import APIConnectionError, OpenAI
 
 load_dotenv()
 
 RETRY_CODES = {429, 500, 502, 503, 504}
-WAITS = [2, 5, 10, 20]
+WAITS = [5, 15, 30, 60]
 ALLOWED_METRICS = {
     "students_placed", "avg_ctc_lpa", "median_ctc_lpa",
     "highest_ctc_lpa", "placement_rate_pct", "companies_visited",
@@ -19,6 +19,7 @@ YEAR_RE = re.compile(r"^\d{4}-\d{2}$")
 PROMPT = """You extract placement statistics from report text.
 Return ONLY a JSON object: {"rows": [{"branch": str, "academic_year": "YYYY-YY",
 "metric": one of %s, "value": number, "evidence": the exact text snippet}]}.
+Only include rows for a specific branch or department, never institute-wide figures.
 Use only what is in the text. If a value is not stated, leave it out. Never guess.
 Package values are in LPA.""" % sorted(ALLOWED_METRICS)
 
@@ -37,10 +38,11 @@ def validate_rows(raw_rows):
     good, rejected = [], []
     for r in raw_rows:
         try:
-            ok = (
+            ok = bool(
                 r["metric"] in ALLOWED_METRICS
                 and YEAR_RE.match(str(r["academic_year"]))
                 and isinstance(r["value"], (int, float))
+                and not isinstance(r["value"], bool)
                 and str(r["branch"]).strip()
             )
         except (KeyError, TypeError):
@@ -50,7 +52,13 @@ def validate_rows(raw_rows):
 
 
 def extract_rows(text: str):
-    client = OpenAI(api_key=os.environ["LLM_API_KEY"], base_url=os.environ["LLM_BASE_URL"])
+    """Returns (good_rows, rejected_rows). Raises LLMUnavailable if the model stays down."""
+    client = OpenAI(
+        api_key=os.environ["LLM_API_KEY"],
+        base_url=os.environ["LLM_BASE_URL"],
+        timeout=60,
+        max_retries=0,
+    )
     for attempt in range(len(WAITS) + 1):
         try:
             resp = client.chat.completions.create(
@@ -68,6 +76,7 @@ def extract_rows(text: str):
             return [], [{"error": "model did not return valid JSON"}]
         except Exception as err:
             code = getattr(err, "status_code", None)
-            if code not in RETRY_CODES or attempt == len(WAITS):
+            retryable = code in RETRY_CODES or isinstance(err, APIConnectionError)
+            if not retryable or attempt == len(WAITS):
                 raise LLMUnavailable(f"{code}: {str(err)[:200]}") from err
             time.sleep(WAITS[attempt])
