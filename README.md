@@ -266,4 +266,4 @@ The suite covers normalization, validation, loading, reconciliation, authenticat
 
 ## Contributors
 
-[![YOUR_USERNAME](https://github.com/YOUR_USERNAME.png?size=80)](https://github.com/YOUR_USERNAME)
+[![riddhikale](https://github.com/riddhikale.png?size=80)](https://github.com/riddhikale)
