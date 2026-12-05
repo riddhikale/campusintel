@@ -1,0 +1,23 @@
+branch,academic_year,metric,value
+Information Technology,2025-26,students_placed,64
+Information Technology,2025-26,avg_ctc_lpa,10.4
+Information Technology,2025-26,highest_ctc_lpa,45
+Computer Engineering,2025-26,students_placed,70
+Computer Engineering,2025-26,avg_ctc_lpa,12.6
+Computer Engineering,2025-26,highest_ctc_lpa,41
+Mechanical Engineering,2025-26,students_placed,52
+Mechanical Engineering,2025-26,avg_ctc_lpa,6.8
+Mechanical Engineering,2025-26,highest_ctc_lpa,18
+Computer Engineering,2024-25,students_placed,68
+Computer Engineering,2024-25,avg_ctc_lpa,11.2
+Computer Engineering,2024-25,highest_ctc_lpa,38
+Electronics and Telecommunication Engineering,2024-25,students_placed,33
+Electronics and Telecommunication Engineering,2024-25,median_ctc_lpa,7.1
+Information Technology,2024-25,students_placed,61
+Information Technology,2024-25,avg_ctc_lpa,9.8
+Civil Engineering,2025-26,students_placed,29
+Civil Engineering,2025-26,avg_ctc_lpa,5.9
+Civil Engineering,2025-26,median_ctc_lpa,5.5
+Electrical Engineering,2025-26,students_placed,31
+Electrical Engineering,2025-26,avg_ctc_lpa,6.4
+Electrical Engineering,2025-26,median_ctc_lpa,6.1
