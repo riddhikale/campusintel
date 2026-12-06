@@ -21,6 +21,9 @@ from pipeline.reconcile import reconcile, summary
 st.set_page_config(page_title="CampusIntel", page_icon=":material/insights:", layout="wide")
 inject_css()
 
+from pipeline.bootstrap import ensure_database
+ensure_database()
+
 # ---------- login gate: nothing below runs until someone signs in ----------
 user = require_login()
 set_brand()
