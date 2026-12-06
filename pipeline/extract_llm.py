@@ -68,6 +68,7 @@ def extract_rows(text: str):
                     {"role": "user", "content": scrub(text)},
                 ],
                 temperature=0,
+                reasoning_effort="low",
             )
             content = resp.choices[0].message.content.strip()
             content = re.sub(r"^```(?:json)?|```$", "", content, flags=re.M).strip()
@@ -76,6 +77,8 @@ def extract_rows(text: str):
             return [], [{"error": "model did not return valid JSON"}]
         except Exception as err:
             code = getattr(err, "status_code", None)
+            if "per day" in str(err).lower() or "perday" in str(err).lower():
+                raise LLMUnavailable("Daily free quota used up. Try later or switch model.") from err
             retryable = code in RETRY_CODES or isinstance(err, APIConnectionError)
             if not retryable or attempt == len(WAITS):
                 raise LLMUnavailable(f"{code}: {str(err)[:200]}") from err
