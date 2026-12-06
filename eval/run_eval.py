@@ -6,6 +6,7 @@ from pathlib import Path
 from pipeline.extract_llm import LLMUnavailable, extract_rows
 from pipeline.extract_rules import canon_branch, extract_rows_rules
 from pipeline.pdf_text import PAGE_BREAK
+from pipeline.extract_hybrid import merge
 
 
 def key(r):
@@ -40,18 +41,17 @@ def main(text_path, gold_path):
 
     score("Rule-based baseline", extract_rows_rules(text), gold)
 
-    llm_rows = []
-    chunks = [c for c in text.split(PAGE_BREAK) if c.strip()]
+    print("\nSending the report to Gemini (1 request)...", flush=True)
+    start = time.time()
     try:
-        for i, chunk in enumerate(chunks, 1):
-            print(f"\nSending chunk {i}/{len(chunks)} to Gemini...", flush=True)
-            good, rejected = extract_rows(chunk)
-            llm_rows += good
-            print(f"  got {len(good)} valid rows, {len(rejected)} rejected", flush=True)
-            time.sleep(4)  # stay under the free-tier rate limit
-        score("Gemini extractor", llm_rows, gold)
+        good, rejected = extract_rows(text.replace(PAGE_BREAK, "\n\n"))
     except LLMUnavailable as err:
         print("\nGemini unavailable, try again later:", err)
+        return
+    print(f"  {len(good)} valid rows, {len(rejected)} rejected, {time.time() - start:.1f}s", flush=True)
+    score("Gemini extractor", good, gold)
+
+    score("Hybrid (Gemini + rules)", merge(good, extract_rows_rules(text)), gold)
 
 
 if __name__ == "__main__":

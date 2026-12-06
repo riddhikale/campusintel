@@ -157,3 +157,39 @@ def review_conflicts(session: Session, source_id: int) -> pd.DataFrame:
         return result
     mine = (result["trusted_source"] == source.name) | (result["other_source"] == source.name)
     return result[mine].reset_index(drop=True)
+
+
+def preview_long(long_df: pd.DataFrame) -> dict:
+    """Preview for already-long rows (extracted from a PDF or text). Writes nothing."""
+    if long_df.empty:
+        raise ValueError("No usable rows found.")
+    clean, rejected = split_rows(long_df)
+    return {"clean": clean, "rejected": rejected, "scorecard": scorecard(run_all(long_df))}
+
+
+def submit_long_report(session: Session, long_df: pd.DataFrame, issues: list, *,
+                       username: str, role: str, college_name: str, source_name: str,
+                       source_type: str, url: str = None, method: str = "extracted") -> dict:
+    """Same as submit_report, but for rows that are already in long format."""
+    if not can(role, "upload"):
+        raise PermissionError("Your role cannot upload reports")
+    college_name, source_name = college_name.strip(), source_name.strip()
+    if not college_name or not source_name:
+        raise ValueError("College name and report name are required")
+    if source_type not in SOURCE_TYPES:
+        raise ValueError(f"Source type must be one of {SOURCE_TYPES}")
+    if source_taken(session, college_name, source_name):
+        raise ValueError(f"Source {source_name!r} is already loaded for {college_name!r}")
+    if long_df.empty:
+        raise ValueError("No usable rows to submit.")
+
+    seed_branches(session, ALIAS_PATH)
+    run_id = save_results(session, run_all(long_df))
+    summary = load_report(session, long_df, college_name=college_name, source_name=source_name,
+                          source_type=source_type, user=username, url=url, dq_run_id=run_id,
+                          status="pending", uploaded_by=username, issues=issues)
+    session.add(AuditLog(user=username, action="extract", table_name="sources",
+                         new_value=json.dumps({"source": source_name, "college": college_name,
+                                               "method": method, "rows": len(long_df)})))
+    session.commit()
+    return summary
