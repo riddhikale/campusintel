@@ -24,6 +24,14 @@ inject_css()
 from pipeline.bootstrap import ensure_database
 ensure_database()
 
+@st.cache_resource
+def _init_db() -> bool:
+    ensure_database()
+    return True
+
+
+_init_db()
+
 # ---------- login gate: nothing below runs until someone signs in ----------
 user = require_login()
 set_brand()
