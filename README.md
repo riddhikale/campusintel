@@ -1,5 +1,7 @@
 # CampusIntel
 
+![CI](https://github.com/riddhikale/campusintel/actions/workflows/ci.yml/badge.svg)
+
 CampusIntel is a placement data intelligence platform. It extracts placement reports from any college (CSV, Excel, or text-based PDF), converts them into one standard schema, validates them with automated rules, and reconciles conflicts between sources.
 
 It combines:
@@ -23,9 +25,7 @@ Sample data in this repository is synthetic or anonymized. The tool does not dep
 9. Data Model
 10. AI Extraction and Evaluation
 11. Testing
-12. Limitations
-13. Troubleshooting
-14. Current Status
+12. Current Status
 
 ## Overview
 
