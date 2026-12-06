@@ -4,9 +4,10 @@ import streamlit as st
 from pipeline.auth import can
 from pipeline.db import SessionLocal
 from pipeline.workflow import SOURCE_TYPES, preview_upload, read_upload, submit_report
+from frontend.extract_ui import render_text_upload
 
 
-def render_upload(user: dict) -> None:
+def _render_file_upload(user: dict) -> None:
     st.subheader("Upload a placement report")
     if not can(user["role"], "upload"):
         st.info("Your role cannot upload reports.")
@@ -68,3 +69,10 @@ def render_upload(user: dict) -> None:
         st.success(f"Submitted '{name}': {s['loaded']} values loaded as pending, "
                    f"{sum(s['rejected'].values()) + s['unreadable_rows']} quarantined. "
                    "A different admin must approve it before it goes live.")
+
+def render_upload(user: dict) -> None:
+    tab_file, tab_text = st.tabs(["CSV / Excel", "PDF or text report (AI)"])
+    with tab_file:
+        _render_file_upload(user)
+    with tab_text:
+        render_text_upload(user)
